@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Real-Time Chat</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+
+    <style>
+        body {
+            background: #f4f6fb;
+            font-family: "Segoe UI", sans-serif;
+            display: flex;
+            justify-content: center;
+            padding-top: 40px;
+        }
+
+        .chat-container {
+            width: 420px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-header {
+            padding: 15px;
+            background: #4f46e5;
+            color: white;
+            font-size: 18px;
+            text-align: center;
+            border-radius: 12px 12px 0 0;
+        }
+
+        #chatBox {
+            height: 360px;
+            padding: 15px;
+            overflow-y: auto;
+            background: #f9fafb;
+        }
+
+        .message {
+            max-width: 70%;
+            margin-bottom: 10px;
+            padding: 10px 14px;
+            border-radius: 16px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .me {
+            background: #4f46e5;
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 4px;
+        }
+
+        .other {
+            background: #e5e7eb;
+            color: black;
+            margin-right: auto;
+            border-bottom-left-radius: 4px;
+        }
+
+        .sender {
+            font-size: 11px;
+            opacity: 0.7;
+            margin-bottom: 2px;
+        }
+
+        .chat-input {
+            padding: 10px;
+            display: flex;
+            gap: 8px;
+            border-top: 1px solid #ddd;
+        }
+
+        input {
+            flex: 1;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            outline: none;
+        }
+
+        button {
+            background: #4f46e5;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #4338ca;
+        }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">💬 Real-Time Chat</div>
+
+    <div id="chatBox"></div>
+
+    <div class="chat-input">
+        <input id="sender" placeholder="Your name" />
+        <input id="message" placeholder="Type a message..." />
+        <button id="sendBtn">Send</button>
+    </div>
+</div>
+
+<script>
+    let stompClient = null;
+
+    // connect to backend WebSocket
+    function connect() {
+        const socket = new SockJS("/chat");
+        stompClient = Stomp.over(socket);
+
+        stompClient.connect({}, function () {
+            console.log("✅ Connected");
+
+            stompClient.subscribe("/topic/messages", function (msg) {
+                showMessage(JSON.parse(msg.body));
+            });
+        });
+    }
+
+    // send message to backend
+    function sendMessage() {
+        const sender = document.getElementById("sender").value.trim();
+        const content = document.getElementById("message").value.trim();
+
+        if (!sender || !content) return;
+
+        stompClient.send("/app/send", {}, JSON.stringify({
+            sender: sender,
+            content: content
+        }));
+
+        document.getElementById("message").value = "";
+    }
+
+    // display message in chatBox
+    function showMessage(message) {
+        const div = document.createElement("div");
+        const currentUser = document.getElementById("sender").value.trim();
+
+        div.className = "message " +
+            (message.sender === currentUser ? "me" : "other");
+
+        div.innerHTML = `
+            <div class="sender">${message.sender}</div>
+            <div>${message.content}</div>
+        `;
+
+        document.getElementById("chatBox").appendChild(div);
+        // auto scroll to bottom
+        document.getElementById("chatBox").scrollTop = document.getElementById("chatBox").scrollHeight;
+    }
+
+    // bind send button
+    document.getElementById("sendBtn").addEventListener("click", sendMessage);
+
+    // connect websocket on page load
+    connect();
+</script>
+
+</body>
+</html>
